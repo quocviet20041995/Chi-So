@@ -2401,12 +2401,15 @@ try{Object.assign(st,JSON.parse(localStorage.getItem('kv2_htx')||'{}'))}catch(e)
 function keep(){try{localStorage.setItem('kv2_htx',JSON.stringify(st))}catch(e){}}
 function csvRows(t){t=t.replace(/^﻿/,'');const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'){row.push(f.replace(/\r$/,''));out.push(row);row=[];f=''}else f+=c}if(f!==''||row.length){row.push(f.replace(/\r$/,''));out.push(row)}return out.filter(r=>r.some(x=>String(x).trim()!==''))}
 const cl=v=>String(v==null?'':v).trim().replace(/^="?/,'').replace(/"$/,'');
+const SHOPS={'80829':'LC QTI 243 Lê Duẩn','80899':'LC QTI 252 Đường 2/4','80902':'LC DAG 392 Hà Huy Tập','80905':'LC QTI 41 Hùng Vương','80962':'LC QTI Ngã Ba Cửa Tùng','81150':'LC QTI Khu Phố 5','81214':'LC QTI 169 Lê Duẩn','81427':'LC QTI 185 Lê Duẩn','81531':'LC QTI Trung Chín','82147':'LC DAG 54 Lý Thái Tông'};
+const shopShort=c=>SHOPS[String(c).slice(0,5)]||String(shopName(c)||'').split(/, (?:X|P)\. /)[0];
+const shopLabel=c=>{c=String(c).slice(0,5);const n=shopShort(c);return c+(n?' - '+n:'')};
 function shopName(code){try{const s=(window.getD&&window.getD().shops||[]).find(x=>String(x.code)==String(code));return s?s.name:''}catch(e){return ''}}
 const unacc=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 function nhomOf(s){const u=unacc(s);if(/lcnb (du|đu)/.test(u))return NF[0];if(/lcnb mot phan/.test(u))return NF[1];if(/dat kho tong|kho tong hcm|kho tong hni|kho tong/.test(u)&&!/bao mua/.test(u))return NF[2];if(/bao mua/.test(u))return NF[3];return ''}
 function fixNhom(L){const kind=r=>{const u=unacc(r.xuat).trim();return /^lcnb/.test(u)?'L':/^xin hang$/.test(u)?'X':/^mua hang$/.test(u)?'M':''};const oth={};for(const r of L){if(r.nhom)continue;const k=kind(r);if(k&&k!='L')oth[r.shop+'|'+r.masp]=1}
-for(const r of L){if(r.nhom)continue;const k=kind(r);if(k=='X'){r.nhom=NF[2];r.xuat='Đặt kho tổng'}else if(k=='M'){r.nhom=NF[3];r.xuat='Báo mua hàng'}else if(k=='L'){r.nhom=oth[r.shop+'|'+r.masp]?NF[1]:NF[0];const m=/tu shop (\d{5})/.exec(unacc(r.xuat));if(m){const n=shopName(m[1]);r.xuat=m[1]+(n?' '+short(n):'')}}}return L}
-function xuatTxt(g,khox){const u=unacc(g);const m=/lcnb tu shop (\d{5})/.exec(u);if(m){const n=shopName(m[1]);return m[1]+(n?' '+short(n):'')}if(/kho tong/.test(u)&&!/bao mua/.test(u))return (khox||'')+' Kho tổng'+(/hcm/.test(u)?' HCM':/hni/.test(u)?' HNI':'');if(/bao mua/.test(u))return 'Báo mua hàng'+(/het/.test(u)?' (kho tổng hết)':'');return g}
+for(const r of L){if(r.nhom)continue;const k=kind(r);if(k=='X'){r.nhom=NF[2];r.xuat='Đặt kho tổng'}else if(k=='M'){r.nhom=NF[3];r.xuat='Báo mua hàng'}else if(k=='L'){r.nhom=oth[r.shop+'|'+r.masp]?NF[1]:NF[0];const m=/tu shop (\d{5})/.exec(unacc(r.xuat));if(m){const n=shopName(m[1]);r.xuat=shopLabel(m[1])}}}return L}
+function xuatTxt(g,khox){const u=unacc(g);const m=/lcnb tu shop (\d{5})/.exec(u);if(m){const n=shopName(m[1]);return shopLabel(m[1])}if(/kho tong/.test(u)&&!/bao mua/.test(u))return (khox||'')+' Kho tổng'+(/hcm/.test(u)?' HCM':/hni/.test(u)?' HNI':'');if(/bao mua/.test(u))return 'Báo mua hàng'+(/het/.test(u)?' (kho tổng hết)':'');return g}
 function parse(rows){
   const hd=rows[0].map(x=>String(x).trim().toLowerCase());const ix=k=>hd.findIndex(h=>h.indexOf(k)>=0);
   const iM=ix('mã sp'),iD=ix('đvt'),iS=ix('sl yêu cầu'),iP=ix('sl phê duyệt'),iX=ix('mã kho xuất')>=0?ix('mã kho xuất'):ix('mã shop xuất'),iN=ix('mã kho nhận')>=0?ix('mã kho nhận'):ix('mã shop nhận'),iG=ix('ghi chú'),iT=ix('tên sp')>=0?ix('tên sp'):ix('tên sản phẩm')>=0?ix('tên sản phẩm'):ix('tên hàng');
@@ -2419,7 +2422,7 @@ function parse(rows){
     else{nhom=nhomOf(g);xuat=xuatTxt(g,cl(r[iX>=0?iX:0]))}
     let khon=cl(r[iN]),khox=iX>=0?cl(r[iX]):'';if(/^\d{5}$/.test(khon))khon+='010';if(/^\d{5}$/.test(khox))khox+='010';
     if(!tensp&&iT>=0)tensp=String(r[iT]||'').trim();
-    if(!shop)shop=khon.slice(0,5);if(!ten)ten=shopName(shop);if(!xuat)xuat=khox;
+    if(!shop)shop=khon.slice(0,5);ten=shopShort(shop)||ten||shopName(shop);if(!xuat)xuat=khox;
     L.push({shop,ten,masp,tensp,dvt:iD>=0?String(r[iD]||'').trim():'',sl:+String(r[iS]).replace(',','.')||0,pd:iP>=0?cl(r[iP]):'',nhom:nhom||'',khox,xuat,khon})}
   return fixNhom(L)}
 async function readFile(f){
@@ -2470,19 +2473,19 @@ async function exp(){const m=$('htxm');const X=H;if(!X)return;m.textContent='Đa
     const s0=wb.addWorksheet('Tổng',{views:[{state:'frozen',ySplit:4}]});
     s0.getCell('A1').value='Xin hàng thiếu KV2 – '+G.length+' shop';s0.getCell('A1').font={bold:true,size:13};
     s0.getCell('A2').value='Nguồn: '+(X.file||'')+' · nạp '+(X.at||'')+'. File nhập hệ thống vẫn dùng file CSV MRP gốc.';s0.getCell('A2').font={italic:true,color:{argb:'FF595959'}};
-    hdr(s0,4,['Mã shop','Tên shop','Số dòng','Số mã','Tổng SL','SL LCNB đủ','SL LCNB một phần','SL đặt kho tổng','SL báo mua hàng'],[10,38,9,9,10,12,14,13,14]);
-    let r=5;for(const g of G){const s=sums(g.L);[g.shop,g.ten,s.n,s.sku,s.sl,...NF.map(k=>s[k])].forEach((v,i)=>{const c=s0.getCell(r,i+1);c.value=v;c.border=bd});r++}
-    ['TỔNG',G.length+' shop',T.n,T.sku,T.sl,...NF.map(k=>T[k])].forEach((v,i)=>s0.getCell(r,i+1).value=v);tot(s0,r,9);
+    hdr(s0,4,['Mã shop - tên shop','Số dòng','Số mã','Tổng SL','SL LCNB đủ','SL LCNB một phần','SL đặt kho tổng','SL báo mua hàng'],[44,9,9,10,12,14,13,14]);
+    let r=5;for(const g of G){const s=sums(g.L);[g.shop+' - '+g.ten,s.n,s.sku,s.sl,...NF.map(k=>s[k])].forEach((v,i)=>{const c=s0.getCell(r,i+1);c.value=v;c.border=bd});r++}
+    ['TỔNG '+G.length+' shop',T.n,T.sku,T.sl,...NF.map(k=>T[k])].forEach((v,i)=>s0.getCell(r,i+1).value=v);tot(s0,r,8);
     const used={};
     for(const g of G){let nm=(g.shop+' '+short(g.ten)).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31).trim();while(used[nm])nm=nm.slice(0,28)+' '+(used[nm]++);used[nm]=1;
       const ws=wb.addWorksheet(nm,{views:[{state:'frozen',xSplit:3,ySplit:3}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
-      ws.getCell('A1').value=g.shop+' – '+g.ten;ws.getCell('A1').font={bold:true,size:13};
-      hdr(ws,3,['STT','Mã SP','Tên sản phẩm','Ngành hàng','ĐVT','SL yêu cầu','SL phê duyệt','Nhóm nguồn','Mã kho xuất','Xuất từ (chi tiết)','Mã kho nhận'],[6,11,56,16,8,10,11,17,12,40,12]);
+      ws.getCell('A1').value=g.shop+' - '+g.ten;ws.getCell('A1').font={bold:true,size:13};
+      hdr(ws,3,['STT','Mã SP','Tên sản phẩm','Ngành hàng','ĐVT','SL yêu cầu','SL phê duyệt','Nhóm nguồn','Xuất từ (chi tiết)'],[6,11,56,16,8,10,11,17,44]);
       const L=g.L.slice().sort((a,b)=>(NF.indexOf(a.nhom)-NF.indexOf(b.nhom))||a.masp.localeCompare(b.masp));
-      L.forEach((x,n)=>{const vals=[n+1,x.masp,x.tensp,x.nganh||'',x.dvt,x.sl,x.pd===''?null:(+x.pd||x.pd),x.nhom,x.khox,x.xuat,x.khon];vals.forEach((v,i)=>{const c=ws.getCell(4+n,i+1);c.value=v;c.border=bd;if(i==1||i==8||i==10)c.numFmt='@';if(i==2||i==9)c.alignment={wrapText:true,vertical:'top'}});
+      L.forEach((x,n)=>{const vals=[n+1,x.masp,x.tensp,x.nganh||'',x.dvt,x.sl,x.pd===''?null:(+x.pd||x.pd),x.nhom,x.xuat];vals.forEach((v,i)=>{const c=ws.getCell(4+n,i+1);c.value=v;c.border=bd;if(i==1)c.numFmt='@';if(i==2||i==8)c.alignment={wrapText:true,vertical:'top'}});
         if(NC[x.nhom])ws.getCell(4+n,8).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+NC[x.nhom]}}});
-      const e=4+L.length;ws.getCell(e,1).value='TỔNG';ws.getCell(e,3).value=L.length+' dòng';ws.getCell(e,6).value=L.reduce((a,x)=>a+x.sl,0);tot(ws,e,11);
-      ws.autoFilter={from:{row:3,column:1},to:{row:e-1,column:11}}}
+      const e=4+L.length;ws.getCell(e,1).value='TỔNG';ws.getCell(e,3).value=L.length+' dòng';ws.getCell(e,6).value=L.reduce((a,x)=>a+x.sl,0);tot(ws,e,9);
+      ws.autoFilter={from:{row:3,column:1},to:{row:e-1,column:9}}}
     const buf=await wb.xlsx.writeBuffer();const d=new Date(),p=n=>String(n).padStart(2,'0');const name='Xin hang KV2 '+p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+'.xlsx';
     const bl=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});let ok=false;
     if(typeof xdl=='function')ok=await xdl(bl,name);else{const u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download=name;a.click();ok=true}
